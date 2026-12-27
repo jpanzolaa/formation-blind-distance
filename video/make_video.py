@@ -108,7 +108,7 @@ class Strip:
 
 def seg_title(src):
     yield from card("Blind distance as a design criterion for\nwireless leader–follower robot formations",
-                    ["John Anzola", "Fundación Universitaria Los Libertadores, Bogotá, Colombia", "", "Supplementary video"], 5)
+                    ["John Petearson Anzola Anzola", "Fundación Universitaria Los Libertadores, Bogotá, Colombia", "", "Supplementary video"], 5)
 
 
 def seg_question(src):
@@ -388,7 +388,7 @@ def seg_checks(src):
 
 
 def seg_end(src):
-    yield from card("Code, raw data and results", [REPO, "", "John Anzola · ORCID 0000-0001-8503-5410"], 6, 34)
+    yield from card("Code, raw data and results", [REPO, "", "John Petearson Anzola Anzola · ORCID 0000-0001-8503-5410"], 6, 34)
 
 
 SEGMENTS = (seg_title, seg_question, seg_tools, card_net, seg_omnet, seg_net, card_black, seg_black, card_noise, seg_noise,

@@ -1,9 +1,20 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
+message: "If you use this software or data, please cite it as below."
 title: "formation-blind-distance: Webots and OMNeT++/INET co-simulation of wireless robot formations"
+abstract: "Simulation models, raw network traces, robot logs, processed results, supplementary video and analysis scripts for a study of how much network degradation a leader-follower formation of four mobile robots tolerates, and how much compensating the age of the data extends that limit."
 version: "1.0.0"
+date-released: 2026-12-27
 license: MIT
+repository-code: "https://github.com/jpanzolaa/formation-blind-distance"
+keywords:
+  - networked control systems
+  - formation control
+  - mobile robots
+  - age of information
+  - delay compensation
+  - co-simulation
 authors:
   - family-names: "Anzola Anzola"
     given-names: "John Petearson"
+    affiliation: "Fundación Universitaria Los Libertadores"
     orcid: "https://orcid.org/0000-0001-8503-5410"

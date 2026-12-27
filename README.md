@@ -1,6 +1,6 @@
 # Co-simulación Webots + OMNeT++/INET: impacto de la red en el control de formación
 
-Autor: John Anzola, [ORCID 0000-0001-8503-5410](https://orcid.org/0000-0001-8503-5410)
+Autor: John Petearson Anzola Anzola, [ORCID 0000-0001-8503-5410](https://orcid.org/0000-0001-8503-5410)
 
 Recrea el experimento de **Anzola et al. (RIAI 2024)** con **Webots R2027a** y
 **OMNeT++ 6.5.0 / INET 4.8.0** (WSL2, Ubuntu 22.04) en lugar de CoppeliaSim + NS-2.
