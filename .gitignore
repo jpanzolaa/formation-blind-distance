@@ -1,0 +1,9 @@
+omnetpp_network/simulations/results_v2/
+omnetpp_network/simulations/control_script.ini
+omnetpp_network/simulations/Makefile.*
+omnetpp_network/out/
+cosim_bridge/logs/
+cosim_bridge/logs_limits*/
+manuscript_cep/
+__pycache__/
+*.pyc

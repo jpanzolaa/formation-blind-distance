@@ -1,0 +1,94 @@
+#VRML_SIM R2027a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2027a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2027a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2027a/projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2027a/projects/robots/adept/pioneer3/protos/Pioneer3dx.proto"
+
+WorldInfo {
+  info [
+    "Multi-Agent Formation Control (Pioneer 3-DX) - Jitter Impact Co-Simulation"
+    "Recreated from Anzola et al., RIAI 2024"
+  ]
+  title "Formation Control Jitter Co-Simulation"
+  basicTimeStep 2
+}
+Viewpoint {
+  orientation -0.35 0.13 0.92 2.49
+  position 8 -8 12
+  follow "a0"
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+RectangleArena {
+  floorSize 30 30
+  floorTileSize 2 2
+  wallThickness 0.1
+  wallHeight 0.4
+}
+
+DEF COSIM_SUPERVISOR Robot {
+  name "cosim_supervisor"
+  supervisor TRUE
+  controller "formation_supervisor"
+  children [
+    Emitter {
+      name "cmd_emitter"
+      channel 1
+    }
+  ]
+}
+
+DEF A0 Pioneer3dx {
+  name "a0"
+  translation 0 0 0.0975
+  rotation 0 0 1 0
+  controller "pioneer_wheel_driver"
+  extensionSlot [
+    Receiver {
+      name "cmd_receiver"
+      channel 1
+    }
+  ]
+}
+
+DEF A1 Pioneer3dx {
+  name "a1"
+  translation 1.0 0 0.0975
+  rotation 0 0 1 0
+  controller "pioneer_wheel_driver"
+  extensionSlot [
+    Receiver {
+      name "cmd_receiver"
+      channel 1
+    }
+  ]
+}
+
+DEF A2 Pioneer3dx {
+  name "a2"
+  translation -0.5 0.866025 0.0975
+  rotation 0 0 1 0
+  controller "pioneer_wheel_driver"
+  extensionSlot [
+    Receiver {
+      name "cmd_receiver"
+      channel 1
+    }
+  ]
+}
+
+DEF A3 Pioneer3dx {
+  name "a3"
+  translation -0.5 -0.866025 0.0975
+  rotation 0 0 1 0
+  controller "pioneer_wheel_driver"
+  extensionSlot [
+    Receiver {
+      name "cmd_receiver"
+      channel 1
+    }
+  ]
+}
