@@ -4,6 +4,8 @@ omnetpp_network/simulations/Makefile.*
 omnetpp_network/out/
 cosim_bridge/logs/
 cosim_bridge/logs_limits*/
-manuscript_cep/
+manuscript_cep/*
+!manuscript_cep/figures/
+!manuscript_cep/tables/
 __pycache__/
 *.pyc

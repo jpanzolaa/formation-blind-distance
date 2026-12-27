@@ -6,7 +6,8 @@ seguidores solo conocen las consignas que el puente les entrega.
 Variables de entorno: COSIM_SCENARIO, COSIM_RUN, COSIM_BRIDGE_PORT, COSIM_LOG,
 WEBOTS_BATCH_QUIT. Con COSIM_SCENARIO=ideal no usa red (entrega inmediata).
 COSIM_CASE (JSON, opcional) cambia el experimento: speed (m/s), period (s), horizon (s),
-leader_delay (s), path ("u" o "s"), predict/max_age (compensador de la edad del dato) y channel, el canal impuesto que aplica el puente (ver bridge_server).
+leader_delay (s), path ("u" o "s"), receiver (opciones de SetpointReceiver: window, turn_window,
+clock_offset), noise (opciones de Localizer: sigma, sigma_th, seed), predict/max_age (compensador de la edad del dato) y channel, el canal impuesto que aplica el puente (ver bridge_server).
 """
 
 import csv
@@ -81,7 +82,9 @@ def run(sup):
     trackers = {n: fc.Tracker(dt) for n in ROBOTS}
     poses = {n: pose_2d(node) for n, node in nodes.items()}
     receivers = {n: fc.SetpointReceiver(poses[n], period=PERIOD, predict=CASE.get("predict"),
-                                          max_age=CASE.get("max_age", fc.MAX_AGE)) for n in fc.FOLLOWERS}
+                                          max_age=CASE.get("max_age", fc.MAX_AGE),
+                                          **CASE.get("receiver", {})) for n in fc.FOLLOWERS}
+    sensors = {n: fc.Localizer(n, dt, **CASE.get("noise", {})) for n in ROBOTS}
 
     pending = {n: [] for n in fc.FOLLOWERS}
 
@@ -94,14 +97,17 @@ def run(sup):
         for i in range(int(round(CASE.get("horizon", fc.HORIZON) / dt)) + 1):
             t = i * dt
             poses = {n: pose_2d(node) for n, node in nodes.items()}
+            # El error se evalúa con las poses reales; el control solo ve las medidas
             ideal = fc.formation_targets(*poses["a0"])
+            seen = {n: sensors[n].measure(i, poses[n]) for n in ROBOTS}
             send = i % tx_every == 0
             k = i // tx_every
             if send:
+                targets = fc.formation_targets(*seen["a0"])
                 if bridge is None:
-                    delivered = {n: [[t, k, *ideal[n]]] for n in fc.FOLLOWERS}
+                    delivered = {n: [[t, k, *targets[n]]] for n in fc.FOLLOWERS}
                 else:
-                    delivered = bridge.call({"cmd": "step", "k": k, "targets": ideal})["delivered"]
+                    delivered = bridge.call({"cmd": "step", "k": k, "targets": targets})["delivered"]
                 for n, pkts in delivered.items():
                     pending[n] += pkts
             for n in fc.FOLLOWERS:
@@ -110,7 +116,7 @@ def run(sup):
 
             for n in ROBOTS:
                 ref = path.at(max(0, i - delay)) if n == "a0" else receivers[n].reference(t)
-                emitter.send(struct.pack("4sdd", n.encode(), *trackers[n].command(poses[n], ref)))
+                emitter.send(struct.pack("4sdd", n.encode(), *trackers[n].command(seen[n], ref)))
 
             if i % log_every == 0:
                 err = [math.dist(poses[n][:2], ideal[n]) for n in fc.FOLLOWERS]

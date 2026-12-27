@@ -72,15 +72,17 @@ def simulate(case):
     pose.update({n: [*p, 0.0] for n, p in fc.formation_targets(0.0, 0.0, 0.0).items()})
     track = {n: fc.Tracker(DT) for n in names}
     rec = {n: fc.SetpointReceiver(pose[n], period=case["period"], predict=case["predict"],
-                                   max_age=case.get("max_age", fc.MAX_AGE)) for n in fc.FOLLOWERS}
+                                   max_age=case.get("max_age", fc.MAX_AGE), **case.get("receiver", {})) for n in fc.FOLLOWERS}
+    sensors = {n: fc.Localizer(n, DT, **case.get("noise", {})) for n in names}
     every, delay = round(case["period"] / DT), round(case["leader_delay"] / DT)
     steps = int(round(case["horizon"] / DT))
     arrivals = imposed_channel(case["period"], **case["channel"], n=steps // every + 1)["a1"]
     due, rows = {}, []
     for i in range(steps + 1):
         ideal = fc.formation_targets(*pose["a0"])
+        seen = {n: sensors[n].measure(i, pose[n]) for n in names}
         if i % every == 0 and i // every in arrivals:
-            due[math.ceil(arrivals[i // every] / DT - 1e-6)] = (i // every, ideal)
+            due[math.ceil(arrivals[i // every] / DT - 1e-6)] = (i // every, fc.formation_targets(*seen["a0"]))
         if i in due:
             k, tgt = due.pop(i)
             for n in fc.FOLLOWERS:
@@ -92,7 +94,7 @@ def simulate(case):
                 if j:
                     r[f"ex{j}"] = math.dist(pose[n][:2], ideal[n])
             rows.append(r)
-        cmd = {n: track[n].command(pose[n], path.at(max(0, i - delay)) if n == "a0" else rec[n].reference(i * DT))
+        cmd = {n: track[n].command(seen[n], path.at(max(0, i - delay)) if n == "a0" else rec[n].reference(i * DT))
                for n in names}
         for n, (vl, vr) in cmd.items():
             v, w = (vl + vr) * fc.WHEEL_RADIUS / 2, (vr - vl) * fc.WHEEL_RADIUS / fc.AXLE_LENGTH

@@ -2,6 +2,7 @@
 
 import math
 import os
+import random
 import sys
 import tempfile
 import unittest
@@ -171,6 +172,37 @@ class ControlTest(unittest.TestCase):
 
     def test_without_compensator_holds(self):
         self.assertEqual(self.circle().reference(2.0)[:2], self.on_circle(1.0))
+
+    def test_fit_recovers_a_noisy_turn(self):
+        rng = random.Random(1)
+        r = fc.SetpointReceiver((0.0, 0.0, 0.0), predict="ct", fit=0.8)
+        for k in range(1, 401):
+            t = k * 0.01
+            r.receive(k, *(1.5 * f + rng.gauss(0.0, 0.005) for f in (math.sin(0.4 * t), 1 - math.cos(0.4 * t))))
+        self.assertAlmostEqual(r.speed, 0.6, delta=0.03)
+        self.assertAlmostEqual(r.turn_rate, 0.4, delta=0.1)
+
+    def test_fit_starts_at_rest(self):
+        r = fc.SetpointReceiver((1.0, 2.0, 0.3), fit=0.8)
+        r.receive(1, 1.003, 2.0)
+        self.assertLess(r.speed, 0.05)
+        self.assertEqual(r.reference()[2], 0.3)
+
+    def test_clock_offset_shifts_the_projection(self):
+        a, b = self.circle(predict="ct"), self.circle(predict="ct", clock_offset=0.1)
+        self.assertAlmostEqual(math.dist(b.reference(1.4)[:2], a.reference(1.5)[:2]), 0.0)
+        # Un reloj atrasado no proyecta hacia atrás
+        self.assertEqual(self.circle(predict="ct", clock_offset=-0.5).reference(1.2)[:2], a.reference(1.0)[:2])
+
+    def test_localizer(self):
+        pose = (1.0, 2.0, 0.3)
+        self.assertIs(fc.Localizer("a1", 0.002).measure(0, pose), pose)
+        one, same, other = (fc.Localizer("a1", 0.002, 0.01, 0.01, s) for s in (3, 3, 4))
+        got = [one.measure(i, pose) for i in range(5000)]
+        self.assertEqual(got, [same.measure(i, pose) for i in range(5000)])
+        self.assertNotEqual(got[0], other.measure(0, pose))
+        self.assertEqual(len(set(got[:5])), 1)  # se renueva cada 10 ms
+        self.assertAlmostEqual(math.sqrt(sum((g[0] - 1.0) ** 2 for g in got) / 5000), 0.01, delta=0.001)
 
     def test_wheel_saturation_keeps_curvature(self):
         vl, vr = fc.wheel_speeds(2.0, 1.0)

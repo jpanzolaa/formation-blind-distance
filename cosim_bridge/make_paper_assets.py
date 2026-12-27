@@ -1,6 +1,6 @@
 """Figuras (PDF) y tablas (LaTeX) del manuscrito, generadas desde metrics/*.csv y los registros.
 
-Ejecutar después de analyze_metrics.py y limit_sweep.py analyze. Escribe en
+Ejecutar después de analyze_metrics.py, limit_sweep.py analyze y robustness.py analyze. Escribe en
 manuscript_cep/figures y manuscript_cep/tables; no escribe ninguna cifra a mano.
 """
 
@@ -168,6 +168,52 @@ def fig_routes():
     save(fig, "routes.pdf")
 
 
+def noise_limits(rob, route, p, sigma, key="outage", sweep="fit_outage"):
+    """(mayor valor sin ningún fallo, primero con alguno) sumando posiciones, fases y semillas."""
+    bad = {}
+    for r in rob:
+        if (r["sweep"], r["route"], r["predict"], float(r["sigma"])) == (sweep, route, p, sigma):
+            bad[float(r[key])] = bad.get(float(r[key]), False) or r["failed"] == "1"
+    first = min(v for v, b in bad.items() if b)
+    return max(v for v in bad if v < first), first  # sin valor por debajo no hay límite: error
+
+
+def fig_noise(rob):
+    fig, axes = plt.subplots(1, 2, figsize=(6.9, 2.6), sharey=True)
+    styles = ((0.0, "-", "o"), (0.005, "--", "s"), (0.01, ":", "^"))
+    for ax, route in zip(axes, ("u", "s")):
+        for p, title, color in CONTROL:
+            for sg, st, m in styles:
+                g = [r for r in rob if (r["sweep"], r["route"], r["predict"], float(r["sigma"])) == ("fit_outage", route, p, sg)]
+                pts = [(D, max(float(r["max_cm"]) for r in g if float(r["outage"]) == D),
+                        any(r["failed"] == "1" for r in g if float(r["outage"]) == D)) for D in sorted({float(r["outage"]) for r in g})]
+                ax.plot([q[0] for q in pts], [q[1] for q in pts], st, color=color, lw=1.2)
+                for D, e, b in pts:
+                    ax.plot(D, e, m, ms=4, color=color, mfc="white" if b else color, mew=1)
+        ax.axhline(100 * ls.MAX_ERROR, color=FAIL, lw=0.9, ls=":")
+        ax.set_title({"u": "U route, 0.6 m/s", "s": "S route, 0.45 m/s"}[route], loc="left", fontsize=8)
+        ax.set_xlabel("Blackout duration (s)")
+        style(ax, "Worst peak error (cm)")
+        ax.set_ylim(30, 75)
+    axes[1].set_ylabel("")
+    handles = [Line2D([], [], color=c, lw=2, label=t.lower()) for _, t, c in CONTROL] + [
+        Line2D([], [], color=INK, ls=st, marker=m, ms=4, label=f"{1000 * sg:.0f} mm") for sg, st, m in styles] + [
+        Line2D([], [], color=INK, ls="", marker="D", ms=3.6, mfc="white", label="fails (open)")]
+    fig.legend(handles=handles, frameon=False, ncol=6, loc="upper center", columnspacing=1.2, handlelength=2.2)
+    save(fig, "noise.pdf", rect=(0, 0, 1, 0.93))
+
+
+def tab_noise(rob):
+    out = []
+    for route, v in (("u", 0.6), ("s", 0.45)):
+        for sg in (0.0, 0.005, 0.01):
+            a, b = (noise_limits(rob, route, p, sg) for p in ("", "ct"))
+            out.append(f"{route.upper()} & {v:g} & {1000 * sg:.0f} & {a[0]:.2f} / {a[1]:.2f} & {b[0]:.2f} / {b[1]:.2f} & {b[0] / a[0]:.1f} \\\\")
+        if route == "u":
+            out.append(r"\midrule")
+    table("noise.tex", out)
+
+
 def table(name, lines):
     with open(os.path.join(PAPER, "tables", name), "w", encoding="utf-8", newline="\n") as f:
         f.write("% Generado por cosim_bridge/make_paper_assets.py; no editar a mano\n" + "\n".join(lines) + "\n")
@@ -220,6 +266,9 @@ def main():
     fig_routes()
     tab_network()
     tab_limits(rows)
+    rob = rows_of("robustness.csv")
+    fig_noise(rob)
+    tab_noise(rob)
 
 
 if __name__ == "__main__":

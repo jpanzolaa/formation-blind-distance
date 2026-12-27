@@ -4,6 +4,7 @@ Separada del supervisor para poder probarla sin simulador.
 """
 
 import math
+import random
 from collections import deque
 
 WHEEL_RADIUS = 0.0975    # m
@@ -24,6 +25,7 @@ HORIZON = 22.0           # duración fija de cada corrida (s)
 LEADER_SPEED = 0.6       # m/s
 K_LATERAL = 1.5          # 1/s, corrección del error lateral en la referencia de rumbo
 STOP_SPEED = 0.05        # m/s, por debajo la referencia se considera detenida
+FIT_MIN_SPEED = 0.1      # m/s, por debajo el estimador con ruido conserva el rumbo
 DOCK_START = 0.05        # m, con la referencia detenida, error que inicia la aproximación final
 DOCK_END = 0.02          # m, error con el que termina
 
@@ -166,19 +168,67 @@ class Tracker:
         return wheel_speeds(v, w)
 
 
+class Localizer:
+    """Pose medida: la real más un error gaussiano blanco que se renueva cada period segundos.
+
+    Con sigma = sigma_th = 0 devuelve la pose real sin tocarla.
+    """
+
+    def __init__(self, name, dt, sigma=0.0, sigma_th=0.0, seed=0, period=0.01):
+        self.rng = random.Random(f"{seed}-{name}")
+        self.every = max(1, int(round(period / dt)))
+        self.sigma, self.sigma_th = sigma, sigma_th
+        self.error = (0.0, 0.0, 0.0)
+
+    def measure(self, i, pose):
+        if not (self.sigma or self.sigma_th):
+            return pose
+        if i % self.every == 0:
+            self.error = tuple(self.rng.gauss(0.0, s) for s in (self.sigma, self.sigma, self.sigma_th))
+        return tuple(p + e for p, e in zip(pose, self.error))
+
+
+def fit_quadratic(samples):
+    """Mínimos cuadrados de z(t) = c0 + c1 t + c2 t^2 con (t, x, y). Devuelve (c0, c1, c2) de x y de y."""
+    s = [0.0] * 5
+    b = [[0.0] * 3, [0.0] * 3]
+    for t, x, y in samples:
+        p = 1.0
+        for i in range(5):
+            s[i] += p
+            if i < 3:
+                b[0][i] += p * x
+                b[1][i] += p * y
+            p *= t
+    # Inversa de la matriz normal simétrica por cofactores
+    a, d, e, f, g = s
+    c00, c01, c02 = e * g - f * f, e * f - d * g, d * f - e * e
+    c11, c12, c22 = a * g - e * e, d * e - a * f, a * e - d * d
+    det = a * c00 + d * c01 + e * c02
+    return [((c00 * u + c01 * v + c02 * w) / det, (c01 * u + c11 * v + c12 * w) / det,
+             (c02 * u + c12 * v + c22 * w) / det) for u, v, w in b]
+
+
 class SetpointReceiver:
     """Reconstruye la referencia de un seguidor SOLO con las consignas (k, x, y) recibidas.
 
     Sin compensador mantiene la última consigna (retención de orden cero). Con predict la
     proyecta hasta el instante actual según su edad t - k*T, lo que supone relojes
     sincronizados: "cv" en línea recta y "ct" con giro constante. Pasada la edad
-    max_age deja de avanzar y se detiene en el último punto proyectado.
+    max_age deja de avanzar y se detiene en el último punto proyectado. clock_offset es lo
+    que el reloj del seguidor adelanta al del líder.
+
+    fit (s) cambia el estimador por uno para consignas con ruido: ajusta una parábola a las
+    consignas de los últimos fit segundos y toma de ella posición, velocidad y giro. Supone
+    que el robot arranca en reposo en su sitio.
     """
 
-    def __init__(self, pose, window=0.1, period=TX_PERIOD, predict=None, max_age=MAX_AGE, turn_window=0.3):
+    def __init__(self, pose, window=0.1, period=TX_PERIOD, predict=None, max_age=MAX_AGE, turn_window=0.3,
+                 clock_offset=0.0, fit=None):
         if predict not in (None, "cv", "ct"):
             raise ValueError(f"predictor desconocido: {predict}")
         self.period, self.predict, self.max_age = period, predict, max_age
+        self.clock_offset = clock_offset
         # Tres puntos (dos cuerdas) para estimar la velocidad de giro
         self.turn_hist = deque([(0, pose[0], pose[1])], maxlen=max(2, int(round(turn_window / period))) + 1)
         self.turn_rate = 0.0
@@ -186,11 +236,29 @@ class SetpointReceiver:
         self.hist = deque([(0, pose[0], pose[1])], maxlen=max(1, int(round(window / period))) + 1)
         self.heading = pose[2]
         self.speed = 0.0
+        self.fit_hist = None
+        if fit:
+            n = max(3, int(round(fit / period)))
+            self.fit_hist = deque(((k, pose[0], pose[1]) for k in range(-n, 1)), maxlen=n + 1)
+            self.last = (0, pose[0], pose[1])
+
+    def _receive_fit(self, k, x, y):
+        self.fit_hist.append((k, x, y))
+        (x0, vx, ax), (y0, vy, ay) = fit_quadratic([((j - k) * self.period, u, v) for j, u, v in self.fit_hist])
+        self.last = (k, x0, y0)
+        self.speed = min(1.2, math.hypot(vx, vy))
+        self.turn_rate = 0.0
+        if self.speed > FIT_MIN_SPEED:
+            self.heading = math.atan2(vy, vx)
+            if self.predict == "ct":
+                self.turn_rate = clamp(2.0 * (vx * ay - vy * ax) / (vx * vx + vy * vy), 1.5)
 
     def receive(self, k, x, y):
         if k <= self.hist[-1][0]:
             return
         self.hist.append((k, x, y))
+        if self.fit_hist is not None:
+            return self._receive_fit(k, x, y)
         k0, x0, y0 = self.hist[0]
         h = (k - k0) * self.period
         vx, vy = (x - x0) / h, (y - y0) / h
@@ -213,13 +281,15 @@ class SetpointReceiver:
         self.turn_rate = clamp(dth / (0.5 * (kc - ka) * self.period), 1.5)
 
     def reference(self, t=0.0):
-        k, x, y = self.hist[-1]
+        k, x, y = self.hist[-1] if self.fit_hist is None else self.last
         if not self.predict:
             return x, y, self.heading, self.speed
-        age = max(0.0, t - k * self.period)
+        age = max(0.0, t + self.clock_offset - k * self.period)
         run = min(age, self.max_age)
         # self.heading es el de la cuerda de la ventana: se lleva a la última consigna
-        th0 = self.heading + 0.5 * self.turn_rate * (k - self.hist[0][0]) * self.period
+        th0 = self.heading
+        if self.fit_hist is None:
+            th0 += 0.5 * self.turn_rate * (k - self.hist[0][0]) * self.period
         th = th0 + self.turn_rate * run
         mid = th0 + 0.5 * self.turn_rate * run
         half = 0.5 * self.turn_rate * run
