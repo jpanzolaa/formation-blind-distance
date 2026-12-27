@@ -5,6 +5,7 @@ abstract: "Simulation models, raw network traces, robot logs, processed results,
 version: "1.0.0"
 date-released: 2026-12-27
 license: MIT
+doi: 10.5281/zenodo.25681682
 repository-code: "https://github.com/jpanzolaa/formation-blind-distance"
 keywords:
   - networked control systems

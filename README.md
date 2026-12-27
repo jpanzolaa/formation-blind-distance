@@ -51,6 +51,14 @@ saltan los casos que ya tienen registro: para simularlos de nuevo, borra antes `
 repiten casos del artículo y sus datos son idénticos a los publicados. `video/README.md` explica
 cómo grabarlo y comprobarlo.
 
+## Cómo citar
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25681682.svg)](https://doi.org/10.5281/zenodo.25681682)
+
+La versión 1.0.0, la que usa el artículo, está archivada en Zenodo:
+[10.5281/zenodo.25681682](https://doi.org/10.5281/zenodo.25681682). Para citar siempre la última
+versión: [10.5281/zenodo.25681681](https://doi.org/10.5281/zenodo.25681681).
+
 ## Estructura
 
 - `omnetpp_network/simulations/omnetpp_v2.ini`: red 802.11b DCF y mitigaciones.
