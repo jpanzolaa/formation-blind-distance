@@ -44,6 +44,13 @@ Para repetir también las simulaciones, sigue las secciones siguientes. Los guio
 saltan los casos que ya tienen registro: para simularlos de nuevo, borra antes `logs/` y
 `logs_limits/`. Las semillas son fijas.
 
+## Video
+
+[`video/Anzola_blind_distance_supplementary_video.mp4`](video/Anzola_blind_distance_supplementary_video.mp4)
+(2 min 22 s) muestra Webots y OMNeT++ en funcionamiento y los resultados principales. Las secuencias
+repiten casos del artículo y sus datos son idénticos a los publicados. `video/README.md` explica
+cómo grabarlo y comprobarlo.
+
 ## Estructura
 
 - `omnetpp_network/simulations/omnetpp_v2.ini`: red 802.11b DCF y mitigaciones.

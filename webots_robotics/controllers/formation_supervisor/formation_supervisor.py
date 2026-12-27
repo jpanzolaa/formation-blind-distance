@@ -87,6 +87,10 @@ def run(sup):
     sensors = {n: fc.Localizer(n, dt, **CASE.get("noise", {})) for n in ROBOTS}
 
     pending = {n: [] for n in fc.FOLLOWERS}
+    video = None
+    if os.environ.get("COSIM_VIDEO"):
+        import video_hook
+        video = video_hook.Recorder(sup, dt, os.environ["COSIM_VIDEO"])
 
     os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
     tmp = LOG_PATH + ".tmp"
@@ -99,6 +103,8 @@ def run(sup):
             poses = {n: pose_2d(node) for n, node in nodes.items()}
             # El error se evalúa con las poses reales; el control solo ve las medidas
             ideal = fc.formation_targets(*poses["a0"])
+            if video:
+                video.frame(i, poses, ideal)
             seen = {n: sensors[n].measure(i, poses[n]) for n in ROBOTS}
             send = i % tx_every == 0
             k = i // tx_every

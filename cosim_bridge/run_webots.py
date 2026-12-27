@@ -37,7 +37,7 @@ def run_one(job):
         webots_ports.put(port)
 
 
-def run_webots(scenario, run, timeout, out=None, case=None, *, webots_port):
+def run_webots(scenario, run, timeout, out=None, case=None, *, webots_port, rendering=False):
     out = out or log_path(scenario, run)
     if os.path.exists(out):
         os.remove(out)  # así un fallo no deja pasar por nuevo un registro viejo
@@ -57,7 +57,7 @@ def run_webots(scenario, run, timeout, out=None, case=None, *, webots_port):
                    COSIM_BRIDGE_PORT=str(port), WEBOTS_BATCH_QUIT="1")
         env["COSIM_LOG"] = out
         env["COSIM_CASE"] = json.dumps(case or {})
-        cmd = [WEBOTS, "--batch", "--mode=fast", "--no-rendering", "--minimize",
+        cmd = [WEBOTS, "--batch", "--mode=fast", *([] if rendering else ["--no-rendering"]), "--minimize",
                "--stdout", "--stderr", f"--port={webots_port}", WORLD]
         proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors="replace")

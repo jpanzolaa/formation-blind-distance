@@ -4,3 +4,4 @@
 *.ned text eol=lf
 *.xz binary
 *.pdf binary
+*.mp4 binary

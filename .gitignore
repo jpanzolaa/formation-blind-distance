@@ -9,3 +9,6 @@ manuscript_cep/*
 !manuscript_cep/tables/
 __pycache__/
 *.pyc
+webots_robotics/worlds/formation_video_*.wbt
+webots_robotics/worlds/.formation_video_*
+video/rec/
